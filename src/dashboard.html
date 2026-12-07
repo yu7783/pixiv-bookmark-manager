@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixiv Bookmark Manager — ダッシュボード</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="../assets/icon-48.png" alt="Logo" class="brand-logo">
+        <div>
+          <h1>Pixiv Bookmark Manager</h1>
+          <p class="brand-sub">ブックマークの一括非公開/公開・自動非公開・タグ自動付与ダッシュボード</p>
+        </div>
+      </div>
+      <div class="auth-box">
+        <span id="authStatusPill" class="pill pill-neutral">接続確認中...</span>
+        <button id="refreshAuthBtn" class="btn btn-secondary btn-sm" type="button">再確認</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="privacy" role="tab" type="button">一括公開・非公開</button>
+      <button class="tab-btn" data-tab="rules" role="tab" type="button">タグ自動付与ルール</button>
+      <button class="tab-btn" data-tab="tags" role="tab" type="button">一括タグ操作</button>
+      <button class="tab-btn" data-tab="settings" role="tab" type="button">設定</button>
+    </nav>
+
+    <!-- Progress / Log Bar -->
+    <section id="progressBanner" class="card progress-card hidden">
+      <div class="progress-header">
+        <strong id="progressTitle">処理中...</strong>
+        <button id="cancelTaskBtn" class="btn btn-danger btn-sm" type="button">中止</button>
+      </div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+      </div>
+      <div id="progressDetail" class="progress-detail">準備中...</div>
+    </section>
+
+    <!-- TAB 1: Bulk Privacy -->
+    <section id="tab-privacy" class="tab-panel active">
+      <div class="card">
+        <h2>一括公開・非公開</h2>
+        <p class="hint">取得条件でブックマークを抽出し、プレビューで確認した上で公開状態を一括変更します。</p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="privType">作品種別</label>
+            <select id="privType">
+              <option value="illusts">イラスト・マンガ</option>
+              <option value="novels">小説</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="privRest">取得元の公開状態</label>
+            <select id="privRest">
+              <option value="show">公開ブックマークのみ</option>
+              <option value="hide">非公開ブックマークのみ</option>
+              <option value="all">すべて（公開＋非公開）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="privAction">変更後の公開状態</label>
+            <select id="privAction">
+              <option value="private">非公開にする (private)</option>
+              <option value="public">公開にする (public)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="privBookmarkTag">既存のブックマークタグで絞り込み</label>
+            <input id="privBookmarkTag" type="text" placeholder="例: お気に入り / 未分類 (__UNTAGGED__)" list="bookmarkTagsDatalist">
+          </div>
+          <div class="field">
+            <label for="privWorkTag">作品タグで絞り込み（スペース区切りAND）</label>
+            <input id="privWorkTag" type="text" placeholder="例: R-18 オリジナル">
+          </div>
+          <div class="field">
+            <label for="privKeyword">タイトル・作者名キーワード</label>
+            <input id="privKeyword" type="text" placeholder="部分一致で絞り込み">
+          </div>
+        </div>
+        <div class="actions-row">
+          <button id="privPreviewBtn" class="btn btn-secondary" type="button">プレビュー (Dry-run)</button>
+          <button id="privExecuteBtn" class="btn btn-primary" type="button" disabled>一括実行</button>
+          <span id="privSummary" class="inline-summary"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>対象ブックマーク一覧</h3>
+        <div id="privTableWrap" class="table-wrap empty-state">「プレビュー (Dry-run)」を押すと対象作品が表示されます。</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Auto-Tagging Rules -->
+    <section id="tab-rules" class="tab-panel">
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h2>タグ自動付与ルール</h2>
+            <p class="hint">作品に付いているタグ（Pixivの作者・ユーザー登録タグ）を判定して、ブックマークタグを一括付与します。</p>
+          </div>
+          <div class="actions-row">
+            <button id="exportRulesBtn" class="btn btn-secondary btn-sm" type="button">JSONエクスポート</button>
+            <button id="importRulesBtn" class="btn btn-secondary btn-sm" type="button">JSONインポート</button>
+            <input id="importRulesFile" type="file" accept=".json,application/json" class="hidden">
+          </div>
+        </div>
+
+        <form id="ruleForm" class="rule-form">
+          <input id="ruleEditId" type="hidden">
+          <div class="form-grid">
+            <div class="field">
+              <label for="ruleName">ルール名</label>
+              <input id="ruleName" type="text" placeholder="例: R-18作品を整理タグへ" required>
+            </div>
+            <div class="field">
+              <label for="ruleSourceTags">判定する作品タグ（カンマ・改行区切り）</label>
+              <input id="ruleSourceTags" type="text" placeholder="例: R-18, R-18G" required>
+            </div>
+            <div class="field">
+              <label for="ruleTargetTags">付与するブックマークタグ（カンマ・改行区切り）</label>
+              <input id="ruleTargetTags" type="text" placeholder="例: 成人向け, 要整理" list="bookmarkTagsDatalist">
+            </div>
+            <div class="field">
+              <label for="ruleMatchMode">複数タグの条件</label>
+              <select id="ruleMatchMode">
+                <option value="any">OR（いずれか1つに一致）</option>
+                <option value="all">AND（すべてに一致）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ruleMatchType">照合方法</label>
+              <select id="ruleMatchType">
+                <option value="contains">部分一致</option>
+                <option value="exact">完全一致</option>
+                <option value="regex">正規表現</option>
+              </select>
+            </div>
+            <div class="field checkbox-stack">
+              <label class="checkbox-label">
+                <input id="ruleCaseSensitive" type="checkbox">
+                大文字・小文字を区別する
+              </label>
+              <label class="checkbox-label">
+                <input id="ruleAlsoPrivate" type="checkbox">
+                一致したら同時に非公開にする
+              </label>
+            </div>
+          </div>
+          <div class="actions-row">
+            <button id="saveRuleBtn" class="btn btn-primary" type="submit">ルールを追加</button>
+            <button id="cancelEditRuleBtn" class="btn btn-secondary hidden" type="button">編集をキャンセル</button>
+          </div>
+        </form>
+
+        <div id="rulesList" class="rules-list"></div>
+      </div>
+
+      <div class="card">
+        <h3>ブックマークへの一括適用</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label for="ruleScopeType">作品種別</label>
+            <select id="ruleScopeType">
+              <option value="illusts">イラスト・マンガ</option>
+              <option value="novels">小説</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ruleScopeRest">対象の公開状態</label>
+            <select id="ruleScopeRest">
+              <option value="all">すべて（公開＋非公開）</option>
+              <option value="show">公開ブックマークのみ</option>
+              <option value="hide">非公開ブックマークのみ</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions-row">
+          <button id="rulesPreviewBtn" class="btn btn-secondary" type="button">適用プレビュー (Dry-run)</button>
+          <button id="rulesExecuteBtn" class="btn btn-primary" type="button" disabled>ルールを一括適用</button>
+          <span id="rulesSummary" class="inline-summary"></span>
+        </div>
+        <div id="rulesPreviewWrap" class="table-wrap empty-state">「適用プレビュー (Dry-run)」を押すと一致した作品と付与予定タグが表示されます。</div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Bulk Tag Operations -->
+    <section id="tab-tags" class="tab-panel">
+      <div class="card">
+        <h2>一括タグ操作</h2>
+        <p class="hint">絞り込んだブックマークに対して、指定したブックマークタグを一括追加または一括削除します。</p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="tagOpType">作品種別</label>
+            <select id="tagOpType">
+              <option value="illusts">イラスト・マンガ</option>
+              <option value="novels">小説</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="tagOpRest">対象の公開状態</label>
+            <select id="tagOpRest">
+              <option value="all">すべて（公開＋非公開）</option>
+              <option value="show">公開ブックマークのみ</option>
+              <option value="hide">非公開ブックマークのみ</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="tagOpMode">操作内容</label>
+            <select id="tagOpMode">
+              <option value="add">ブックマークタグを追加</option>
+              <option value="remove">ブックマークタグを削除</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="tagOpBookmarkTag">絞り込み：既存ブックマークタグ</label>
+            <input id="tagOpBookmarkTag" type="text" placeholder="任意" list="bookmarkTagsDatalist">
+          </div>
+          <div class="field">
+            <label for="tagOpWorkTag">絞り込み：作品タグ</label>
+            <input id="tagOpWorkTag" type="text" placeholder="任意（スペース区切りAND）">
+          </div>
+          <div class="field">
+            <label for="tagOpKeyword">絞り込み：タイトル・作者名</label>
+            <input id="tagOpKeyword" type="text" placeholder="任意">
+          </div>
+          <div class="field field-wide">
+            <label for="tagOpTargetTags">追加・削除するブックマークタグ（カンマ・改行区切り）</label>
+            <input id="tagOpTargetTags" type="text" placeholder="例: 保存用, 後で見る" list="bookmarkTagsDatalist">
+          </div>
+        </div>
+        <div class="actions-row">
+          <button id="tagOpPreviewBtn" class="btn btn-secondary" type="button">プレビュー (Dry-run)</button>
+          <button id="tagOpExecuteBtn" class="btn btn-primary" type="button" disabled>一括実行</button>
+          <span id="tagOpSummary" class="inline-summary"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>対象ブックマーク一覧</h3>
+        <div id="tagOpTableWrap" class="table-wrap empty-state">「プレビュー (Dry-run)」を押すと対象作品が表示されます。</div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Settings -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card">
+        <h2>自動非公開 & 通信設定</h2>
+        <div class="settings-list">
+          <label class="setting-toggle">
+            <div>
+              <strong>イラスト・マンガ登録時に自動で非公開</strong>
+              <p class="hint">Pixiv の作品ページや一覧からブックマークを追加すると自動的に非公開 (`restrict=1`) になります。</p>
+            </div>
+            <input id="setAutoIllust" type="checkbox">
+          </label>
+          <label class="setting-toggle">
+            <div>
+              <strong>小説登録時に自動で非公開</strong>
+              <p class="hint">小説ブックマーク追加時に自動的に非公開 (`restrict=1`) になります。</p>
+            </div>
+            <input id="setAutoNovel" type="checkbox">
+          </label>
+        </div>
+
+        <div class="form-grid" style="margin-top: 14px;">
+          <div class="field field-wide">
+            <label for="setAutoDefaultTags">自動非公開時に同時付与するブックマークタグ（カンマ区切り・任意）</label>
+            <input id="setAutoDefaultTags" type="text" placeholder="例: 未整理">
+          </div>
+          <div class="field">
+            <label for="setDelayMs">リクエスト間隔 (ms, 最小 300)</label>
+            <input id="setDelayMs" type="number" min="300" max="10000" step="50">
+          </div>
+          <div class="field">
+            <label for="setBatchSize">1回のバッチ件数 (1〜50)</label>
+            <input id="setBatchSize" type="number" min="1" max="50" step="1">
+          </div>
+        </div>
+
+        <div class="actions-row">
+          <button id="saveSettingsBtn" class="btn btn-primary" type="button">設定を保存</button>
+          <button id="testConnectionBtn" class="btn btn-secondary" type="button">Pixiv接続テスト & タグ一覧更新</button>
+          <span id="settingsSavedMsg" class="inline-summary"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Operation Log -->
+    <section class="card">
+      <div class="card-header-row">
+        <h3>実行ログ</h3>
+        <button id="clearLogBtn" class="btn btn-secondary btn-sm" type="button">ログをクリア</button>
+      </div>
+      <div id="logBox" class="log-box"></div>
+    </section>
+  </main>
+
+  <datalist id="bookmarkTagsDatalist"></datalist>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

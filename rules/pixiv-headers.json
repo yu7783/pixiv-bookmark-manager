@@ -1,0 +1,31 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        {
+          "header": "Origin",
+          "operation": "set",
+          "value": "https://www.pixiv.net"
+        },
+        {
+          "header": "Referer",
+          "operation": "set",
+          "value": "https://www.pixiv.net/"
+        }
+      ]
+    },
+    "condition": {
+      "urlFilter": "https://www.pixiv.net/ajax/*",
+      "excludedInitiatorDomains": [
+        "pixiv.net",
+        "www.pixiv.net"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest"
+      ]
+    }
+  }
+]

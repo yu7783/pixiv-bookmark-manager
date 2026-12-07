@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixiv Bookmark Manager</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup">
+    <header class="popup-header">
+      <div class="brand">
+        <img src="../assets/icon-48.png" alt="Logo" class="logo">
+        <div>
+          <h1>Pixiv Bookmark Manager</h1>
+          <p class="subtitle">ブックマーク一括整理 & 自動非公開</p>
+        </div>
+      </div>
+      <span id="statusBadge" class="status-badge status-checking">確認中</span>
+    </header>
+
+    <section class="card">
+      <h2 class="section-title">登録時に自動で非公開</h2>
+      <label class="toggle-row" for="toggleAutoIllust">
+        <div>
+          <div class="toggle-label">イラスト・マンガ</div>
+          <div class="toggle-desc">ブックマーク追加時に自動で非公開化</div>
+        </div>
+        <input type="checkbox" id="toggleAutoIllust" class="switch">
+      </label>
+      <label class="toggle-row" for="toggleAutoNovel">
+        <div>
+          <div class="toggle-label">小説</div>
+          <div class="toggle-desc">小説ブックマーク追加時に自動で非公開化</div>
+        </div>
+        <input type="checkbox" id="toggleAutoNovel" class="switch">
+      </label>
+    </section>
+
+    <section class="card meta-card">
+      <div class="meta-row">
+        <span>有効なタグ自動付与ルール</span>
+        <strong id="ruleCount">0 件</strong>
+      </div>
+      <div class="meta-row">
+        <span>ログイン状態</span>
+        <strong id="userInfo">確認中...</strong>
+      </div>
+    </section>
+
+    <button id="openDashboardBtn" class="primary-btn" type="button">
+      管理ダッシュボードを開く
+    </button>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
